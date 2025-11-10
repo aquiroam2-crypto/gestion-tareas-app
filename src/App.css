@@ -1,0 +1,108 @@
+body {
+  background: #181820;
+  color: #fff;
+  font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+}
+
+h1, h2, h3 {
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+input, select, button {
+  background: #22223a;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5em 1em;
+  margin: 0.2em;
+  font-size: 1em;
+}
+
+input:focus, select:focus {
+  outline: 2px solid #00fff7;
+}
+
+button {
+  background: linear-gradient(90deg, #00fff7 0%, #a800ff 100%);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 8px #a800ff44;
+  transition: background 0.2s;
+}
+button:hover {
+  background: linear-gradient(90deg, #a800ff 0%, #00fff7 100%);
+}
+
+form, .card {
+  background: #22223a;
+  border-radius: 12px;
+  padding: 1em 2em;
+  margin-bottom: 1em;
+  box-shadow: 0 2px 16px #00fff744;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  margin-bottom: 0.5em;
+  background: #23233a;
+  border-radius: 8px;
+  padding: 0.5em 1em;
+  box-shadow: 0 1px 4px #a800ff22;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  background: #22223a;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #00fff7 0%, #a800ff 100%);
+  border-radius: 8px;
+}
+
+#root {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem;
+  text-align: center;
+}
+
+.logo {
+  height: 6em;
+  padding: 1.5em;
+  will-change: filter;
+  transition: filter 300ms;
+}
+.logo:hover {
+  filter: drop-shadow(0 0 2em #00fff7aa);
+}
+.logo.react:hover {
+  filter: drop-shadow(0 0 2em #a800ffaa);
+}
+
+@keyframes logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a:nth-of-type(2) .logo {
+    animation: logo-spin infinite 20s linear;
+  }
+}
+
+.card {
+  padding: 2em;
+}
+
+.read-the-docs {
+  color: #888;
+}
