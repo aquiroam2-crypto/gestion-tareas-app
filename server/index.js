@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { addNotification, getNotificationsFor, markRead, markAllRead, registerSseClient, removeSseClient } from './notifications.js';
 import { notifications as notifState, loginLogs as loginLogState } from './notifications.js';
 import { Storage } from '@google-cloud/storage';
+import { getSseClientCount } from './notifications.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -67,26 +68,20 @@ let reminders = [];
 // Crear tarea: multer primero para parsear form-data
 app.post('/api/tasks', upload.any(), authorizeRole('admin'), async (req, res) => {
   console.log('BODY (parsed by multer):', req.body);
-  console.log('FILE:', req.file);
   console.log('FILES (if any):', req.files);
-  console.log('HEADERS Content-Type:', req.headers['content-type']);
   const { title = '', status = '', dueDate = '', comment = '', email = '', groupId = '' } = req.body;
   if (!title) return res.status(400).json({ error: 'Título requerido' });
   if (!email || !groupId) return res.status(400).json({ error: 'email y groupId requeridos' });
-  const picked = req.file || (Array.isArray(req.files) ? (req.files.find(f => f.fieldname === 'pdf') || req.files[0]) : null);
+  // Seleccionar específicamente el campo pdf
+  let picked = null;
+  if (Array.isArray(req.files)) {
+    picked = req.files.find(f => f.fieldname === 'pdf') || null;
+  }
+  if (!picked && req.file) picked = req.file;
   const stored = await saveFileAndGetUrl(picked);
+  console.log('[TASK][PDF_STORED]', { original: picked?.originalname, savedName: stored.filename, url: stored.url });
   const numericGroupId = Number(groupId);
-  const task = {
-    id: Date.now(),
-    title,
-    status,
-    dueDate,
-    comment,
-    pdf: stored.filename,
-    pdfUrl: stored.url,
-    submissions: [],
-    groupId: numericGroupId
-  };
+  const task = { id: Date.now(), title, status, dueDate, comment, pdf: stored.filename, pdfUrl: stored.url, submissions: [], groupId: numericGroupId };
   tasks.push(task);
   console.log('TASK SAVED:', task);
 
@@ -122,12 +117,12 @@ app.put('/api/tasks/:id', (req, res) => {
 });
 
 // Eliminar tarea
-app.delete('/api/tasks/:id', (req, res) => {
-  const id = Number(req.params.id);
-  tasks = tasks.filter(t => t.id !== id);
-  dependencies = dependencies.filter(dep => dep.taskId !== id && dep.dependsOn !== id);
-  res.json({ success: true });
-});
+// app.delete('/api/tasks/:id', (req, res) => {
+//   const id = Number(req.params.id);
+//   tasks = tasks.filter(t => t.id !== id);
+//   dependencies = dependencies.filter(dep => dep.taskId !== id && dep.dependsOn !== id);
+//   res.json({ success: true });
+// });
 
 // Crear dependencia
 app.post('/api/dependencies', (req, res) => {
@@ -342,6 +337,24 @@ app.get('/api/debug/notifications', (req, res) => {
 app.get('/api/debug/login-logs', (req, res) => {
   res.json({ count: loginLogState.length, items: loginLogState.slice(0, 50) });
 });
+// Echo para verificar llegada de datos desde frontend
+app.post('/api/debug/echo', (req, res) => {
+  console.log('[DEBUG][ECHO][BODY]', req.body);
+  res.json({ received: true, body: req.body, headers: req.headers });
+});
+// Verificar usuarios en memoria
+app.get('/api/debug/users', (_req, res) => {
+  res.json({ count: usersState.length, users: usersState.map(u => ({ id: u.id, email: u.email, nombre: u.nombre, apellido: u.apellido })) });
+});
+// Verificar grupos en memoria
+app.get('/api/debug/groups', (_req, res) => {
+  res.json({ count: groupsState.length, groups: groupsState });
+});
+// Verificar SSE para un email
+app.get('/api/debug/sse', (req, res) => {
+  const email = (req.query.email || '').toString();
+  res.json({ email, clients: getSseClientCount(email) });
+});
 
 // Health-check
 app.get('/api/health', (req, res) => {
@@ -390,6 +403,18 @@ app.post('/api/debug/load', (req, res) => {
   }
 });
 
+// Servir frontend (si existe build en ../dist)
+const frontDist = path.join(__dirname, '..', 'dist');
+if (fs.existsSync(frontDist)) {
+  console.log('[STATIC] Sirviendo frontend desde', frontDist);
+  app.use(express.static(frontDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
+    res.sendFile(path.join(frontDist, 'index.html'));
+  });
+}
+
 app.listen(process.env.PORT || 4000, '0.0.0.0', () => {
-  console.log(`API corriendo en puerto ${process.env.PORT || 4000}`);
+  const used = process.env.PORT || 4000;
+  console.log(`[START] API corriendo en puerto ${used}. NODE_ENV=${process.env.NODE_ENV}`);
 });

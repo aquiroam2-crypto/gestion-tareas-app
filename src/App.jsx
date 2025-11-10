@@ -7,8 +7,13 @@ import { useGroupRole } from './hooks/useGroupRole';
 import Notifications from './components/Notifications.jsx';
 import './App.css';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+const API = import.meta.env.VITE_API_URL || '/api';
 const API_BASE = API.replace(/\/?api\/?$/, '');
+const toFullUrl = (maybeUrlOrPath) => {
+  if (!maybeUrlOrPath) return '';
+  if (/^https?:\/\//i.test(maybeUrlOrPath)) return maybeUrlOrPath;
+  return `${API_BASE}${maybeUrlOrPath}`;
+};
 
 function App() {
   const { user, token, login, logout, register } = useAuth();
@@ -321,9 +326,16 @@ function App() {
   const [showTrees, setShowTrees] = useState(false);
   const promoteMeToAdmin = async () => {
     if (!user?.email || !groupId) return;
-    await fetch(`${API}/groups/${groupId}/members`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: user.email, role: 'admin' }) });
-    const all = await fetch(`${API}/groups`).then(r => r.json());
+    const res = await fetch(`${API}/groups/${groupId}/members`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: user.email, role: 'admin' }) });
+    if (!res.ok) {
+      console.warn('[PROMOTE][ERROR]', res.status);
+      return;
+    }
+    // Refrescar grupos y forzar re-evaluación de rol
+    const all = await fetch(`${API}/groups`).then(r => r.json()).catch(() => []);
     setGroups(all);
+    // Trigger manual para que useGroupRole vuelva a correr cambiando groupId a sí mismo
+    setGroupId(g => g);
   };
 
   // Edición simple (mantener existente)
@@ -354,6 +366,17 @@ function App() {
     setNewDep({ taskId: '', dependsOn: '' });
   };
 
+  const testApi = async () => {
+    try {
+      const r = await fetch(`${API}/health`);
+      const j = await r.json().catch(()=>({}));
+      alert(`API status: ${r.status} ok=${j.ok}`);
+    } catch (e) {
+      alert('Fallo conexión: ' + (e?.message || 'desconocido'));
+      console.error('[TEST_API][ERROR]', e);
+    }
+  };
+
   return (
     <div style={{ maxWidth: 1280, margin: '0 auto', padding: 24 }}>
       <h1>Gestión de Tareas - Demo</h1>
@@ -362,11 +385,12 @@ function App() {
           {screen === 'main' && (
             <div style={{ marginBottom: 32 }}>
               <button style={{ fontSize: '1.2em', marginRight: 16 }} onClick={() => setScreen('login')}>Login</button>
-              <button style={{ fontSize: '1.2em' }} onClick={() => setScreen('register')}>Registro</button>
+              <button style={{ fontSize: '1.2em', marginRight: 16 }} onClick={() => setScreen('register')}>Registro</button>
+              <button style={{ fontSize: '1.2em' }} onClick={testApi}>Probar API</button>
             </div>
           )}
           {screen === 'login' && (
-            <form onSubmit={async e => { e.preventDefault(); const email = e.target.email.value; const password = e.target.password.value; const ok = await login(email, password); if (!ok) alert('Login fallido'); }} style={{ marginBottom: 16 }}>
+            <form onSubmit={async e => { e.preventDefault(); const email = e.target.email.value; const password = e.target.password.value; const r = await login(email, password); if (!r.ok) alert(r.message || 'Login fallido'); }} style={{ marginBottom: 16 }}>
               <input name="email" type="email" placeholder="Email" required />
               <input name="password" type="password" placeholder="Contraseña" required />
               <button type="submit">Login</button>
@@ -374,7 +398,7 @@ function App() {
             </form>
           )}
           {screen === 'register' && (
-            <form onSubmit={async e => { e.preventDefault(); const nombre = e.target.nombre.value; const apellido = e.target.apellido.value; const email = e.target.email.value; const password = e.target.password.value; const confirm = e.target.confirm.value; if (password !== confirm) { alert('Las contraseñas no coinciden'); return; } const ok = await register(email, password, `${nombre} ${apellido}`); if (!ok) { alert('Registro fallido'); } else { setRegSuccess(true); setScreen('login'); } }} style={{ marginBottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1em', maxWidth: 320, margin: '0 auto' }}>
+            <form onSubmit={async e => { e.preventDefault(); const nombre = e.target.nombre.value; const apellido = e.target.apellido.value; const email = e.target.email.value; const password = e.target.password.value; const confirm = e.target.confirm.value; if (password !== confirm) { alert('Las contraseñas no coinciden'); return; } const r = await register(email, password, `${nombre} ${apellido}`); if (!r.ok) { alert(r.message || 'Registro fallido'); } else { setRegSuccess(true); setScreen('login'); } }} style={{ marginBottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1em', maxWidth: 320, margin: '0 auto' }}>
               <input name="nombre" type="text" placeholder="Nombre" required />
               <input name="apellido" type="text" placeholder="Apellido" required />
               <input name="email" type="email" placeholder="Correo" required />
@@ -441,9 +465,9 @@ function App() {
                   <div style={{ marginBottom: 10 }}><b>Comentario:</b> {t.comment || 'Sin comentario'}</div>
                   {(t.pdf || t.pdfUrl) && (
                     <div style={{ border: '1px solid #3a3a50', borderRadius: 8, overflow: 'hidden', background: '#11131f', marginBottom: 10 }}>
-                      <iframe src={`${API_BASE}${t.pdfUrl || `/uploads/${t.pdf}`}`} title={(t.title || 'Tarea') + ' PDF'} width="100%" height="220px" style={{ border: 'none' }} />
+                      <iframe src={toFullUrl(t.pdfUrl || `/uploads/${t.pdf}`)} title={(t.title || 'Tarea') + ' PDF'} width="100%" height="220px" style={{ border: 'none' }} />
                       <div style={{ padding: 8 }}>
-                        <a href={`${API_BASE}${t.pdfUrl || `/uploads/${t.pdf}`}`} target="_blank" rel="noopener noreferrer">Abrir PDF</a>
+                        <a href={toFullUrl(t.pdfUrl || `/uploads/${t.pdf}`)} target="_blank" rel="noopener noreferrer">Abrir PDF</a>
                       </div>
                     </div>
                   )}
@@ -484,9 +508,9 @@ function App() {
                                   {sub.pdf && (
                                     <div style={{ marginTop: 12 }}>
                                       <div style={{ border: '1px solid #3a3a50', borderRadius: 6, overflow: 'hidden', background: '#0e1018' }}>
-                                        <iframe src={`${API_BASE}/uploads/${sub.pdf}`} title={`Entrega ${sub.email}`} width="100%" height="200px" style={{ border: 'none' }} />
+                                        <iframe src={toFullUrl(sub.pdfUrl || `/uploads/${sub.pdf}`)} title={`Entrega ${sub.email}`} width="100%" height="200px" style={{ border: 'none' }} />
                                         <div style={{ padding: 6 }}>
-                                          <a href={`${API_BASE}/uploads/${sub.pdf}`} target="_blank" rel="noopener noreferrer">Abrir PDF entrega</a>
+                                          <a href={toFullUrl(sub.pdfUrl || `/uploads/${sub.pdf}`)} target="_blank" rel="noopener noreferrer">Abrir PDF entrega</a>
                                         </div>
                                       </div>
                                     </div>
@@ -521,9 +545,9 @@ function App() {
                               <div style={{ marginBottom: 6 }}><b>Calificación:</b> {mySubmission.grade == null ? 'Sin calificar' : mySubmission.grade}</div>
                               {mySubmission.pdf ? (
                                 <div style={{ border: '1px solid #3a3a50', borderRadius: 6, overflow: 'hidden', background: '#0e1018' }}>
-                                  <iframe src={`${API_BASE}/uploads/${mySubmission.pdf}`} title={`Mi entrega ${user.email}`} width="100%" height="220px" style={{ border: 'none' }} />
+                                  <iframe src={toFullUrl(mySubmission.pdfUrl || `/uploads/${mySubmission.pdf}`)} title={`Mi entrega ${user.email}`} width="100%" height="220px" style={{ border: 'none' }} />
                                   <div style={{ padding: 6 }}>
-                                    <a href={`${API_BASE}/uploads/${mySubmission.pdf}`} target="_blank" rel="noopener noreferrer">Abrir mi PDF</a>
+                                    <a href={toFullUrl(mySubmission.pdfUrl || `/uploads/${mySubmission.pdf}`)} target="_blank" rel="noopener noreferrer">Abrir mi PDF</a>
                                   </div>
                                 </div>
                               ) : (<div style={{ opacity: 0.7 }}>Sin PDF adjunto.</div>)}
@@ -579,7 +603,7 @@ function App() {
                             <div style={{ marginBottom: 6 }}><b>Calificación:</b> {item.grade == null ? 'Sin calificar' : item.grade}</div>
                             {item.pdf && (
                               <div style={{ marginTop: 8 }}>
-                                <a href={`${API_BASE}/uploads/${item.pdf}`} target="_blank" rel="noopener noreferrer">Abrir PDF</a>
+                                <a href={toFullUrl(item.pdfUrl || `/uploads/${item.pdf}`)} target="_blank" rel="noopener noreferrer">Abrir PDF</a>
                               </div>
                             )}
                           </div>

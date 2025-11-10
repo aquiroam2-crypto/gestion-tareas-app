@@ -1,0 +1,12 @@
+steps:
+- name: gcr.io/cloud-builders/docker
+  dir: server
+  args:
+    ["build","-t","us-central1-docker.pkg.dev/gestor-de-tareas-477801/gestion-cr/gestion-back:latest","."]
+- name: gcr.io/cloud-builders/gcloud
+  args:
+    ["run","deploy","gestorbackend","--image","us-central1-docker.pkg.dev/gestor-de-tareas-477801/gestion-cr/gestion-back:latest","--region","us-central1","--platform","managed","--allow-unauthenticated","--set-env-vars","JWT_SECRET=prod-gestor-secret,CORS_ORIGINS=https://gestion-front-563638417805.us-central1.run.app"]
+images:
+- us-central1-docker.pkg.dev/gestor-de-tareas-477801/gestion-cr/gestion-back:latest
+options:
+  logging: CLOUD_LOGGING_ONLY

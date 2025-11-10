@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+const API = import.meta.env.VITE_API_URL || '/api';
 
 export function useAuth() {
   const [user, setUser] = useState(null);
@@ -15,43 +15,57 @@ export function useAuth() {
     es.addEventListener('notification', (evt) => {
       try {
         const data = JSON.parse(evt.data);
-        console.log('[NOTIFICATION]', data);
         window.dispatchEvent(new CustomEvent('app:notification', { detail: data }));
       } catch {}
     });
-    es.onerror = (e) => { console.warn('[SSE error]', e); };
+    es.onerror = () => {};
     sseRef.current = es;
   };
 
   const login = async (email, password) => {
-    const res = await fetch(`${API}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
-    const data = await res.json();
-    if (data.token) {
-      console.log('[LOGIN][RESPONSE]', data);
-      setToken(data.token);
-      localStorage.setItem('token', data.token);
-      setUser({ email });
-      openNotificationsStream(email);
-      return true;
+    try {
+      const res = await fetch(`${API}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      if (!res.ok) {
+        let err = {}; try { err = await res.json(); } catch {}
+        return { ok: false, message: err.error || `Error ${res.status}` };
+      }
+      const data = await res.json();
+      if (data?.token) {
+        setToken(data.token);
+        localStorage.setItem('token', data.token);
+        setUser({ email });
+        openNotificationsStream(email);
+        return { ok: true };
+      }
+      return { ok: false, message: 'Respuesta inválida' };
+    } catch (e) {
+      return { ok: false, message: 'Error de red' };
     }
-    return false;
   };
 
   const register = async (email, password, name) => {
-    const res = await fetch(`${API}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, name })
-    });
-    const data = await res.json();
-    if (data.success) {
-      return await login(email, password);
+    try {
+      const res = await fetch(`${API}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, name })
+      });
+      if (!res.ok) {
+        let err = {}; try { err = await res.json(); } catch {}
+        return { ok: false, message: err.error || `Error ${res.status}` };
+      }
+      const data = await res.json();
+      if (data?.success) {
+        return await login(email, password);
+      }
+      return { ok: false, message: 'Respuesta inválida' };
+    } catch (e) {
+      return { ok: false, message: 'Error de red' };
     }
-    return false;
   };
 
   const logout = () => {

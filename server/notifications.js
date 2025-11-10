@@ -66,3 +66,8 @@ export function addLoginLog(email) {
 export function getLoginLogs(email) {
   return loginLogs.filter(l => !email || l.email === email).sort((a, b) => (a.at < b.at ? 1 : -1));
 }
+
+export function getSseClientCount(email) {
+  const set = clients.get(email);
+  return set ? set.size : 0;
+}

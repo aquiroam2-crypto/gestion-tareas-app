@@ -10,14 +10,17 @@ export let users = [];
 
 // Registro
 router.post('/register', async (req, res) => {
+  console.log('[REGISTER][BODY]', req.body);
   const { email, password, name } = req.body;
-  // name puede ser "Nombre Apellido"
+  if (!email || !password || !name) return res.status(400).json({ error: 'Campos requeridos faltan' });
   const [nombre, apellido] = name.split(' ');
   if (!password || password.length < 6) return res.status(400).json({ error: 'Contraseña muy corta' });
   if (users.find(u => u.email === email)) return res.status(400).json({ error: 'Usuario ya existe' });
   const hash = await bcrypt.hash(password, 10);
   const user = { id: Date.now(), email, password: hash, nombre, apellido };
   users.push(user);
+  console.log('[REGISTER][STORED_USER]', { id: user.id, email: user.email, nombre: user.nombre, apellido: user.apellido });
+  console.log('[USERS][COUNT]', users.length);
   // Notificación de registro
   addNotification(email, 'register', 'Registro exitoso', {});
   res.json({ success: true });
@@ -25,7 +28,9 @@ router.post('/register', async (req, res) => {
 
 // Login
 router.post('/login', async (req, res) => {
+  console.log('[LOGIN][BODY]', req.body);
   const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: 'Email y password requeridos' });
   const user = users.find(u => u.email === email);
   if (!user) return res.status(401).json({ error: 'Credenciales inválidas' });
   const valid = await bcrypt.compare(password, user.password);
@@ -42,6 +47,11 @@ router.get('/user', (req, res) => {
   const user = users.find(u => u.email === email);
   if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
   res.json({ nombre: user.nombre, apellido: user.apellido, email: user.email });
+});
+
+// Debug: listar todos los usuarios (solo para ver memoria)
+router.get('/debug/all', (req, res) => {
+  res.json(users.map(u => ({ id: u.id, email: u.email, nombre: u.nombre, apellido: u.apellido })));
 });
 
 export default router;

@@ -1,0 +1,13 @@
+steps:
+# Build backend image
+- name: gcr.io/cloud-builders/docker
+  dir: server
+  args:
+    ["build","-t","us-central1-docker.pkg.dev/gestor-de-tareas-477801/gestion-cr/gestion-back:latest","."]
+# Build frontend image (inject API URL via substitution _API_URL)
+- name: gcr.io/cloud-builders/docker
+  args:
+    ["build","-t","us-central1-docker.pkg.dev/gestor-de-tareas-477801/gestion-cr/gestion-front:latest","--build-arg","VITE_API_URL=${_API_URL}","."]
+images:
+- us-central1-docker.pkg.dev/gestor-de-tareas-477801/gestion-cr/gestion-back:latest
+- us-central1-docker.pkg.dev/gestor-de-tareas-477801/gestion-cr/gestion-front:latest

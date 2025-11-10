@@ -1,0 +1,59 @@
+name: Deploy Frontend to Cloud Run
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'vite.config.js'
+      - 'package.json'
+      - '.github/workflows/deploy-frontend.yml'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: gestor-de-tareas-477801
+      REGION: us-central1
+      REPO: gestion-cr
+      SERVICE: gestion-front
+      IMAGE: us-central1-docker.pkg.dev/gestor-de-tareas-477801/gestion-cr/gestion-front:latest
+      API_URL: https://gestorbackend-563638417805.us-central1.run.app/api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          service_account_key: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Configure Docker auth
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      - name: Build frontend image
+        run: |
+          docker build -t $IMAGE --build-arg VITE_API_URL=$API_URL .
+
+      - name: Push frontend image
+        run: docker push $IMAGE
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy $SERVICE \
+            --image $IMAGE \
+            --region $REGION \
+            --platform managed \
+            --allow-unauthenticated
+
+      - name: Verify API connectivity
+        run: |
+          URL=$(gcloud run services describe $SERVICE --region $REGION --format 'value(status.url)')
+          echo "Frontend URL: $URL"
+          curl -fsS "$API_URL/health" || (echo 'API connectivity failed from CI context' && exit 1)
+          echo 'Frontend built with correct API URL'
